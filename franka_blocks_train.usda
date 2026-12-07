@@ -1,0 +1,219 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    metersPerUnit = 1
+    kilogramsPerUnit = 1
+    upAxis = "Z"
+)
+
+# Training scene for vla_training/collect_demos.py and eval_policy.py (Isaac Sim 6.2).
+# Copy of franka_blocks_scene.usda with three changes:
+#   1. The Franka is the Isaac Sim 6.2 asset that Isaac Sim's own 6.2 pick-and-place example uses
+#      (Robots_Multiphysics, "alternatefinger" gripper, "performance" mesh).
+#   2. Red_2 is now Blue_1, so "the red block" names exactly one block.
+#   3. The camera is 0.9 m from the work area instead of 2.5 m, so a 5 cm block covers about
+#      11 pixels of the 256x256 image instead of about 4.
+#
+# Units: meters. Z up. Robot at the origin, facing +X. The collector moves the plate and blocks
+# to random spots for each episode; the positions below are only the starting layout.
+# Camera: aimed at T = (0.42, 0, 0.12), 0.9 m away, 45 deg down, 45 deg off the robot's front
+#         axis on its left (+Y) side, looking back toward the robot.
+#         position = T + 0.9 * (cos45*cos45, cos45*sin45, sin45); rotateXYZ = (90 - 45, 0, 45 + 90)
+#         60 deg field of view, square image.
+
+def Xform "World"
+{
+    def PhysicsScene "PhysicsScene"
+    {
+        vector3f physics:gravityDirection = (0, 0, -1)
+        float physics:gravityMagnitude = 9.81
+    }
+
+    def Xform "Lights"
+    {
+        def DomeLight "Dome"
+        {
+            float inputs:intensity = 300
+        }
+
+        def DistantLight "Sun"
+        {
+            float inputs:angle = 1
+            float inputs:intensity = 3000
+            float3 xformOp:rotateXYZ = (30, 0, 30)
+            uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+        }
+    }
+
+    def Cube "Ground" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        double size = 1
+        color3f[] primvars:displayColor = [(0.2, 0.2, 0.2)]
+        rel material:binding = </World/Looks/DarkGrey>
+        double3 xformOp:translate = (0, 0, -0.01)
+        float3 xformOp:scale = (10, 10, 0.02)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    # Franka Panda at the origin: the Isaac Sim 6.2 asset with the same variants as
+    # isaacsim.robot_motion.examples (robots.py, _FRANKA).
+    def "Franka" (
+        prepend references = @https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots_Multiphysics/FrankaRobotics/FrankaPanda/franka/franka.usda@
+        variants = {
+            string Gripper = "alternatefinger"
+            string Mesh = "performance"
+        }
+    )
+    {
+    }
+
+    def Scope "Looks"
+    {
+        def Material "Red"
+        {
+            token outputs:surface.connect = </World/Looks/Red/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.8, 0.05, 0.05)
+                float inputs:roughness = 0.5
+                token outputs:surface
+            }
+        }
+
+        def Material "Green"
+        {
+            token outputs:surface.connect = </World/Looks/Green/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.05, 0.7, 0.05)
+                float inputs:roughness = 0.5
+                token outputs:surface
+            }
+        }
+
+        def Material "Blue"
+        {
+            token outputs:surface.connect = </World/Looks/Blue/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.05, 0.15, 0.8)
+                float inputs:roughness = 0.5
+                token outputs:surface
+            }
+        }
+
+        def Material "White"
+        {
+            token outputs:surface.connect = </World/Looks/White/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.95, 0.95, 0.95)
+                float inputs:roughness = 0.4
+                token outputs:surface
+            }
+        }
+
+        def Material "DarkGrey"
+        {
+            token outputs:surface.connect = </World/Looks/DarkGrey/Shader.outputs:surface>
+
+            def Shader "Shader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2, 0.2, 0.2)
+                float inputs:roughness = 0.8
+                token outputs:surface
+            }
+        }
+    }
+
+    def Cylinder "Plate" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        uniform token axis = "Z"
+        double radius = 0.08
+        double height = 0.01
+        color3f[] primvars:displayColor = [(0.95, 0.95, 0.95)]
+        rel material:binding = </World/Looks/White>
+        double3 xformOp:translate = (0.45, 0, 0.005)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Blocks"
+    {
+        def Cube "Green_1" (
+            prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsCollisionAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            double size = 0.05
+            float physics:mass = 0.1
+            color3f[] primvars:displayColor = [(0.05, 0.7, 0.05)]
+            rel material:binding = </World/Looks/Green>
+            double3 xformOp:translate = (0.5455, 0.0955, 0.025)
+            float3 xformOp:rotateXYZ = (0, 0, 45)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+        }
+
+        def Cube "Red_1" (
+            prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsCollisionAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            double size = 0.05
+            float physics:mass = 0.1
+            color3f[] primvars:displayColor = [(0.8, 0.05, 0.05)]
+            rel material:binding = </World/Looks/Red>
+            double3 xformOp:translate = (0.3545, 0.0955, 0.025)
+            float3 xformOp:rotateXYZ = (0, 0, 135)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+        }
+
+        def Cube "Green_2" (
+            prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsCollisionAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            double size = 0.05
+            float physics:mass = 0.1
+            color3f[] primvars:displayColor = [(0.05, 0.7, 0.05)]
+            rel material:binding = </World/Looks/Green>
+            double3 xformOp:translate = (0.3545, -0.0955, 0.025)
+            float3 xformOp:rotateXYZ = (0, 0, 225)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+        }
+
+        def Cube "Blue_1" (
+            prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsCollisionAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            double size = 0.05
+            float physics:mass = 0.1
+            color3f[] primvars:displayColor = [(0.05, 0.15, 0.8)]
+            rel material:binding = </World/Looks/Blue>
+            double3 xformOp:translate = (0.5455, -0.0955, 0.025)
+            float3 xformOp:rotateXYZ = (0, 0, 315)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+        }
+    }
+
+    # USD cameras look down local -Z with local +Y up. 60 deg field of view, square image.
+    def Camera "SceneCamera"
+    {
+        float2 clippingRange = (0.01, 100)
+        float focalLength = 18.147562
+        float horizontalAperture = 20.955
+        float verticalAperture = 20.955
+        double3 xformOp:translate = (0.87, 0.45, 0.7564)
+        float3 xformOp:rotateXYZ = (45, 0, 135)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+    }
+}
