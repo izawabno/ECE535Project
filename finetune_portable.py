@@ -26,12 +26,20 @@ Continue after a stop (Ctrl+C saves first):
 Check a data folder without a GPU (prints a fingerprint to compare between PCs):
     python finetune_portable.py --precision 8bit --data demos_red --fingerprint-only
 
+Dec 8 additions (defaults leave the red-only commands above unchanged):
+  - --accuracy-every N: accuracy_log.csv gets one row every N steps, averaged over those N steps.
+  - --snapshot-every N: step_XXXXXX weight folders every N steps, never deleted. latest still saves every --save-every.
+  - --expect-fingerprint and --expect-per-instruction / --expect-instructions: stop if the data is not exactly what you expect.
+Red + blue + green comparison run (same command on both PCs, only --precision and --out differ):
+    python finetune_portable.py --precision 4bit --data <folder> --out runs\rgb_4bit --max-steps 2000 --save-every 250 --snapshot-every 500 --accuracy-every 100 --expect-instructions 3 --expect-per-instruction 200 --expect-fingerprint <value>
+
 Test the result (on the PC that tests v1, so time per action is comparable):
     python openvla_server_fixed.py --load_8bit --adapter runs\isaac_pickplace_8bit\step_001500
 """
 from __future__ import annotations
 
 import argparse
+import collections
 import copy
 import csv
 import gc
@@ -225,8 +233,15 @@ def parse_args(argv=None):
     p.add_argument("--lora-rank", type=int, default=32)
     p.add_argument("--max-steps", type=int, default=1500, help="Optimizer steps. v1: 1500.")
     p.add_argument("--save-every", type=int, default=250)
-    p.add_argument("--keep", type=int, default=3, help="Step checkpoints to keep besides latest.")
+    p.add_argument("--keep", type=int, default=3, help="Step checkpoints to keep besides latest (ignored with --snapshot-every).")
+    p.add_argument("--snapshot-every", type=int, default=0,
+                   help="Save step_XXXXXX weights every N steps and never delete them. 0: old behaviour (every --save-every, keep --keep).")
     p.add_argument("--log-every", type=int, default=10)
+    p.add_argument("--accuracy-every", type=int, default=0,
+                   help="Write accuracy_log.csv every N steps: loss, action accuracy and L1 averaged over the last N steps. 0: off.")
+    p.add_argument("--expect-fingerprint", default=None, help="Stop if the data fingerprint differs (use the value printed on the other PC).")
+    p.add_argument("--expect-per-instruction", type=int, default=0, help="Stop unless every instruction has exactly this many episodes.")
+    p.add_argument("--expect-instructions", type=int, default=0, help="Stop unless the data has exactly this many different instructions.")
     p.add_argument("--no-image-aug", action="store_true")
     p.add_argument("--no-grad-checkpointing", action="store_true", help="Faster, but needs much more memory.")
     p.add_argument("--resume", default=None, help="latest folder of a run with the same --precision.")
@@ -251,6 +266,24 @@ def main() -> None:
     fingerprint = data_fingerprint(images, actions, instructions)
     print(f"Loaded {len(actions)} episodes, {len(index)} images in {time.time() - t0:.0f} s. "
           f"Instructions: {sorted(set(instructions))}. Data fingerprint: {fingerprint}")
+    episodes_per = collections.Counter(instructions)
+    images_per = collections.Counter()
+    for text, a in zip(instructions, actions):
+        images_per[text] += len(a)
+    for text in sorted(episodes_per):
+        print(f"  {episodes_per[text]:4d} episodes, {images_per[text]:6d} images: {text!r}")
+    data_problems = []
+    if args.expect_instructions and len(episodes_per) != args.expect_instructions:
+        data_problems.append(f"{len(episodes_per)} instructions, expected {args.expect_instructions}")
+    if args.expect_per_instruction:
+        data_problems += [f"{n} episodes of {text!r}, expected {args.expect_per_instruction}"
+                          for text, n in sorted(episodes_per.items()) if n != args.expect_per_instruction]
+    if args.expect_fingerprint and args.expect_fingerprint != fingerprint:
+        data_problems.append(f"fingerprint {fingerprint}, expected {args.expect_fingerprint}")
+    if data_problems:
+        sys.exit("Data check FAILED:\n  " + "\n  ".join(data_problems))
+    if args.expect_instructions or args.expect_per_instruction or args.expect_fingerprint:
+        print("Data check passed.")
     if args.fingerprint_only:
         print("Action q01:", np.round(action_stats["q01"], 5).tolist())
         print("Action q99:", np.round(action_stats["q99"], 5).tolist())
@@ -408,6 +441,16 @@ def main() -> None:
     if new_log:
         log.writerow(["step", "loss", "action_accuracy", "l1_normalized", "seconds_per_step", "peak_gpu_gb"])
 
+    acc_file = acc_log = None
+    if args.accuracy_every:
+        acc_path = os.path.join(args.out, "accuracy_log.csv")
+        new_acc = not os.path.isfile(acc_path)
+        acc_file = open(acc_path, "a", newline="")
+        acc_log = csv.writer(acc_file)
+        if new_acc:
+            acc_log.writerow(["step", "steps_averaged", "loss", "action_accuracy", "l1_normalized", "hours_since_start"])
+    run_start = time.time()
+
     sizes = batch_sizes_to_try(args.effective_batch, args.batch_size, args.largest_auto_batch)
     micro = sizes.pop(0)
 
@@ -419,7 +462,8 @@ def main() -> None:
         state = {"step": step, "precision": args.precision, "settings": vars(args),
                  "batch_used": {"images_per_pass": micro, "accumulation": args.effective_batch // micro},
                  "gpu": gpu_name, "versions": versions,
-                 "data": {"episodes": len(actions), "images": len(index), "fingerprint": fingerprint},
+                 "data": {"episodes": len(actions), "images": len(index), "fingerprint": fingerprint,
+                          "episodes_per_instruction": dict(episodes_per), "images_per_instruction": dict(images_per)},
                  "sampler": stream.state()}
         with open(os.path.join(folder, "trainer_state.json"), "w") as f:
             json.dump(state, f, indent=2)
@@ -461,6 +505,7 @@ def main() -> None:
 
     # ---- loop ----
     sums = {"loss": 0.0, "acc": 0.0, "l1": 0.0, "n": 0}
+    window, window_steps = dict(sums), 0  # for accuracy_log.csv; restarts after a resume
     torch.cuda.reset_peak_memory_stats(device)
     step_start, steps_since_log = time.time(), 0
     optimizer.zero_grad(set_to_none=True)
@@ -475,13 +520,14 @@ def main() -> None:
             before_step = step
             accumulation = args.effective_batch // micro
             failed = None
+            step_sums = {"loss": 0.0, "acc": 0.0, "l1": 0.0, "n": 0}  # added to sums only if the step completes
             try:
                 for _ in range(accumulation):
                     loss, accuracy, l1 = train_pass([index[i] for i in stream.take(micro)], accumulation)
-                    sums["loss"] += loss
-                    sums["acc"] += accuracy
-                    sums["l1"] += l1
-                    sums["n"] += 1
+                    step_sums["loss"] += loss
+                    step_sums["acc"] += accuracy
+                    step_sums["l1"] += l1
+                    step_sums["n"] += 1
             except RuntimeError as error:  # torch.cuda.OutOfMemoryError is a RuntimeError
                 if not is_out_of_memory(error):
                     raise
@@ -510,6 +556,10 @@ def main() -> None:
             optimizer.zero_grad(set_to_none=True)
             step += 1
             steps_since_log += 1
+            for key in sums:
+                sums[key] += step_sums[key]
+                window[key] += step_sums[key]
+            window_steps += 1
 
             if step % args.log_every == 0 or step == args.max_steps or step <= 3:
                 seconds = (time.time() - step_start) / steps_since_log
@@ -523,9 +573,24 @@ def main() -> None:
                       f"L1 {row[3]:.3f}  {seconds:.1f} s/step  peak GPU {peak:.1f} GB  about {eta_h:.1f} h left")
                 sums = {"loss": 0.0, "acc": 0.0, "l1": 0.0, "n": 0}
                 step_start, steps_since_log = time.time(), 0
-            if step % args.save_every == 0 or step == args.max_steps:
+            if acc_log is not None and (step % args.accuracy_every == 0 or step == args.max_steps) and window_steps:
+                n = max(window["n"], 1)
+                acc_log.writerow([step, window_steps, f"{window['loss'] / n:.4f}", f"{window['acc'] / n:.4f}",
+                                  f"{window['l1'] / n:.4f}", f"{(time.time() - run_start) / 3600:.2f}"])
+                acc_file.flush()
+                print(f"== steps {step - window_steps + 1}-{step}: action acc {window['acc'] / n:.1%}  "
+                      f"loss {window['loss'] / n:.3f}  L1 {window['l1'] / n:.3f}")
+                window, window_steps = {"loss": 0.0, "acc": 0.0, "l1": 0.0, "n": 0}, 0
+            end = step == args.max_steps
+            if args.snapshot_every > 0:
+                keep_step = step % args.snapshot_every == 0 or end
+            else:
+                keep_step = step % args.save_every == 0 or end
+            if keep_step:
                 save(f"step_{step:06d}", with_optimizer=False)
+            if keep_step or step % args.save_every == 0:
                 save("latest", with_optimizer=True)
+            if keep_step and args.snapshot_every <= 0:
                 prune()
     except KeyboardInterrupt:
         print("Stopping: saving latest before exit.")
@@ -536,6 +601,8 @@ def main() -> None:
         save("latest", with_optimizer=True)
     finally:
         log_file.close()
+        if acc_file is not None:
+            acc_file.close()
 
 
 if __name__ == "__main__":
