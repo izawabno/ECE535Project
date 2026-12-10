@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "label": "8bit_rbg_500",
+    "precision": "8bit",
+    "seed": 1000,
+    "max_steps": 80,
+    "center_crop": true,
+    "unnorm_key": "isaac_pickplace",
+    "code_hash": "7e016496c9c4e609",
+    "adapter_step": 500,
+    "adapter_precision": "8bit",
+    "data_fingerprint": "6c41a87db9599700"
+  },
+  "episodes_per_task": 30,
+  "tasks": [
+    "red",
+    "blue",
+    "green"
+  ],
+  "server": {
+    "precision": "8bit",
+    "adapter": "D:\\ECE535\\runs\\rgb_8bit\\step_000500",
+    "adapter_step": 500,
+    "adapter_precision": "8bit",
+    "data_fingerprint": "6c41a87db9599700",
+    "gpu": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "versions": {
+      "torch": "2.7.1+cu128",
+      "transformers": "4.40.1",
+      "peft": "0.13.2",
+      "bitsandbytes": "0.46.0"
+    },
+    "memory_after_load_gb": 8.42,
+    "actions_served": 0,
+    "mean_seconds_per_action": null,
+    "peak_memory_gb": 8.42
+  },
+  "scene": "D:\\ECE535\\eval_8bit\\ECE535_eval\\isaac\\scene\\franka_blocks_train.usda",
+  "written_utc": "2026-12-10 10:29:11"
+}
