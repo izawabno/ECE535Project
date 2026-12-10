@@ -1,5 +1,0 @@
-precision,step,task,trials_each,label_a,label_b,successes_a,successes_b,rate_a,rate_b,difference_a_minus_b,diff_ci95_low,diff_ci95_high,fisher_p,only_a_succeeded,only_b_succeeded,mcnemar_p,wrong_block_rate_a,wrong_block_rate_b,red_on_plate_rate_a,red_on_plate_rate_b,lift_rate_a,lift_rate_b
-4bit,1500,red,30,4bit_red_1500,4bit_rbg_1500,11,24,0.3667,0.8,-0.4333,-0.6147,-0.1849,0.0014,3,16,0.0044,0.0,0.0,0.3667,0.8,0.6333,0.9
-4bit,1500,blue,30,4bit_red_1500,4bit_rbg_1500,7,16,0.2333,0.5333,-0.3,-0.5008,-0.054,0.0326,4,13,0.049,0.0,0.0,0.0,0.0,0.4333,0.6667
-4bit,1500,green,30,4bit_red_1500,4bit_rbg_1500,6,12,0.2,0.4,-0.2,-0.4056,0.0317,0.1581,4,10,0.1796,0.0,0.0,0.0,0.0,0.2333,0.4667
-4bit,1500,all,90,4bit_red_1500,4bit_rbg_1500,24,52,0.2667,0.5778,-0.3111,-0.437,-0.1678,0.0,11,39,0.0001,0.0,0.0,0.1222,0.2667,0.4333,0.6778
