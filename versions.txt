@@ -1,0 +1,12 @@
+accelerate==0.34.2
+bitsandbytes==0.43.3
+huggingface_hub==0.36.2
+numpy==1.26.4
+peft==0.11.1
+pillow==12.3.0
+safetensors==0.8.0
+timm==0.9.10
+tokenizers==0.19.1
+torch==2.2.0+cu121
+torchvision==0.17.0+cu121
+transformers==4.40.1

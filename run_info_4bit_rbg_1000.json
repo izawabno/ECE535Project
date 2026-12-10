@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "label": "4bit_rbg_1000",
+    "precision": "4bit",
+    "seed": 1000,
+    "max_steps": 80,
+    "center_crop": true,
+    "unnorm_key": "isaac_pickplace",
+    "code_hash": "7e016496c9c4e609",
+    "adapter_step": 1000,
+    "adapter_precision": "4bit",
+    "data_fingerprint": "6c41a87db9599700"
+  },
+  "episodes_per_task": 30,
+  "tasks": [
+    "red",
+    "blue",
+    "green"
+  ],
+  "server": {
+    "precision": "4bit",
+    "adapter": "C:\\Users\\wyatt\\OpenVLA\\runs\\custom_rbg\\step_001000",
+    "adapter_step": 1000,
+    "adapter_precision": "4bit",
+    "data_fingerprint": "6c41a87db9599700",
+    "gpu": "NVIDIA GeForce RTX 4080 Laptop GPU",
+    "versions": {
+      "torch": "2.2.0+cu121",
+      "transformers": "4.40.1",
+      "peft": "0.11.1",
+      "bitsandbytes": "0.43.3"
+    },
+    "memory_after_load_gb": 5.16,
+    "actions_served": 0,
+    "mean_seconds_per_action": null,
+    "peak_memory_gb": 5.16
+  },
+  "scene": "C:\\Users\\wyatt\\OpenVLA\\ECE535_eval\\isaac\\scene\\franka_blocks_train.usda",
+  "written_utc": "2026-12-10 04:17:04"
+}
