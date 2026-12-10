@@ -1,0 +1,4 @@
+# Store and check out every file byte for byte, with no line-ending conversion.
+# tools/check_manifest.ps1 and the code_hash in results/run_info_*.json both hash file bytes.
+# Converting LF to CRLF on Windows would change those hashes.
+* -text

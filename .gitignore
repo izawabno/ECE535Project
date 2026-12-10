@@ -1,0 +1,30 @@
+# Datasets (episode_*.npz files, check pictures, layout files)
+demos*/
+replay_check_*/
+*.npz
+*.npy
+
+# Training runs and checkpoints (LoRA weights, optimizer state)
+runs/
+v1_reference/
+*.safetensors
+*.pt
+*.bin
+*.ckpt
+
+# Evaluation completion markers (only used to resume a run)
+*.complete
+
+# Python and environments
+__pycache__/
+*.pyc
+.venv/
+venv/
+vla-env/
+.ipynb_checkpoints/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
